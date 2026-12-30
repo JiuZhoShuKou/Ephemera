@@ -35,6 +35,26 @@ function ok(cond, msg) { if (!cond) { failed++; console.log('  ✗ ' + msg); } e
     ok(got.length === 4 && cut > 0, `连着请求 ${got.length} 次都拿到了，中间被关掉 ${cut} 次`);
     s.closeAllConnections();
     s.close();
+    // 回应收到一半断开：这一次算失败，不悄悄再发一遍
+    const hit = new Map();
+    let asked = 0;
+    const s2 = require('http').createServer((req, res) => {
+      asked++;
+      const n = (hit.get(req.socket) || 0) + 1;
+      hit.set(req.socket, n);
+      if (n === 1) { res.end('ok'); return; }
+      res.writeHead(200, { 'Content-Length': '100' });
+      res.write('half');
+      setTimeout(() => (req.socket.resetAndDestroy ? req.socket.resetAndDestroy() : req.socket.destroy()), 30); // 像网络突然断掉那样
+    });
+    await new Promise((r) => s2.listen(0, '127.0.0.1', r));
+    const url2 = `http://127.0.0.1:${s2.address().port}/`;
+    await h.text(url2);
+    const second = await h.text(url2).then(() => '拿到了', (e) => '失败：' + e.message);
+    await new Promise((r) => setTimeout(r, 300));
+    ok(/^失败/.test(second) && asked === 2, `回应收到一半断开：${second}，一共只发了 ${asked} 次`);
+    s2.closeAllConnections();
+    s2.close();
   }
 
   console.log('# 配置加载');

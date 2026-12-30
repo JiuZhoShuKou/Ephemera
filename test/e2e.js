@@ -325,6 +325,35 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('.pl').dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))`);
     await shot('09-playing', true);
 
+    console.log('# 全屏时的菜单');
+    {
+      const hand = (code) => mainWin().webContents.executeJavaScript(code, true); // 算手点的，系统才给全屏
+      const bar = (re) => `[...document.querySelectorAll('.pl-bar .pb')].find((b) => ${re}.test(b.dataset.tip || b.textContent))`;
+      const seen = (sel) => `(() => { const p = document.querySelector(${JSON.stringify(sel)}); if (!p) return false; const r = p.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 40)); return !!e && p.contains(e); })()`;
+      const esc = () => js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await hand(`${bar('/全屏/')}.click()`);
+      ok(await waitFor(`document.fullscreenElement === document.querySelector('.pl')`, 8000), '点全屏：播放器铺满屏幕');
+      for (const [re, name] of [['/倍速/', '倍速'], ['/播放设置/', '播放设置']]) {
+        await js(`${bar(re)}.click()`);
+        ok(await waitFor(seen('.popover'), 5000), `全屏时点${name}：菜单看得见`);
+        ok(await js(`(() => { const p = document.querySelector('.popover').getBoundingClientRect(), b = document.querySelector('.pl-bar').getBoundingClientRect(); return p.bottom <= b.top + 4 && p.top >= 0 && p.right <= innerWidth; })()`), `${name}的菜单在控制条上面，没有伸到屏幕外`);
+        if (name === '倍速') await shot('09b-full-menu');
+        await esc();
+        await waitFor(`!document.querySelector('.popover')`, 3000);
+      }
+      await js(`${bar('/投屏/')}.click()`);
+      ok(await waitFor(seen('.sheet-body'), 5000), '全屏时点投屏：窗口看得见');
+      await esc();
+      await waitFor(`!document.querySelector('.sheet-body')`, 3000);
+      await hand(`${bar('/全屏/')}.click()`);
+      ok(await waitFor(`!document.fullscreenElement && !document.querySelector('.pl').classList.contains('fs')`, 8000), '再点一下：退出全屏');
+      await js(`${bar('/倍速/')}.click()`);
+      ok(await waitFor(seen('.popover'), 5000) && await js(`document.querySelector('.popover').parentElement === document.body`), '退出全屏以后菜单照旧');
+      await esc();
+      await waitFor(`!document.querySelector('.popover')`, 3000);
+      await js(`document.querySelector('.pl').dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))`);
+    }
+
     console.log('# 投屏');
     ok(await js(`!document.querySelector('[data-tip="截图"]') && !!document.querySelector('.pl .cast-btn')`), '播放器里没有截图按键了，原来的位置是投屏');
     await click('.pl .cast-btn');

@@ -581,9 +581,29 @@ app.whenReady().then(async () => {
       await sleep(500);
       const r = await m.js(`(() => { const p = document.querySelector('.pl'); const r = p.getBoundingClientRect(); const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return { fs: !!document.fullscreenElement, fill: p.classList.contains('fill'), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, tf: getComputedStyle(p).transform, top: !!(e && e.closest('.pl')) }; })()`);
       ok(r.fs || (r.fill && r.w === r.vw && r.h === r.vh && r.tf === 'none' && r.top), `手机上点全屏有反应：${r.fs ? '进了浏览器的全屏' : `播放器铺满整个页面（${r.w}×${r.h}），不转方向`}`);
+      // 铺满时菜单要在播放器里面，不然被它盖住
+      await m.js(`[...document.querySelectorAll('.pl-bar .pb')].find((b) => /倍速/.test(b.textContent)).click()`);
+      ok(await m.waitFor(`(() => { const p = document.querySelector('.popover'); if (!p) return false; const r = p.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 30)); return !!e && p.contains(e) && r.top >= 0 && r.bottom <= innerHeight; })()`, 5000), '手机上全屏时点倍速：菜单看得见');
+      await m.js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await m.waitFor(`!document.querySelector('.popover')`, 3000);
       await m.js(`${fullBtn}.click()`);
       await sleep(500);
       ok(await m.js(`(() => { const p = document.querySelector('.pl'); const r = p.getBoundingClientRect(); const s = document.querySelector('.stagebox').getBoundingClientRect(); return !document.fullscreenElement && !p.classList.contains('fill') && Math.abs(r.width - s.width) < 1 && Math.abs(r.height - s.height) < 1; })()`), '再点一下：回到原来的大小');
+    }
+    // 浏览器不给全屏时（比如 iPhone 的 Safari）：播放器自己铺满，上面不能压着别的东西，菜单照样看得见
+    {
+      const fullBtn = `[...document.querySelectorAll('.pl .pb')].find((b) => /全屏/.test(b.dataset.tip || ''))`;
+      await m.js(`(() => { window.__rf = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = undefined; })()`);
+      await m.js(`${fullBtn}.click()`);
+      ok(await m.waitFor(`(() => { const p = document.querySelector('.pl'); return p.classList.contains('fill') && [[innerWidth / 2, 20], [40, 20], [innerWidth - 40, 20], [innerWidth / 2, innerHeight - 20]].every(([x, y]) => p.contains(document.elementFromPoint(x, y))); })()`, 5000), '浏览器不给全屏时：播放器自己铺满，上面没有东西压着');
+      await m.js(`[...document.querySelectorAll('.pl-bar .pb')].find((b) => /倍速/.test(b.textContent)).click()`);
+      ok(await m.waitFor(`(() => { const p = document.querySelector('.popover'); if (!p) return false; const r = p.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 30)); return !!e && p.contains(e); })()`, 5000), '自己铺满时点倍速：菜单看得见');
+      await m.shot('40b-phone-fill-menu');
+      await m.js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await m.waitFor(`!document.querySelector('.popover')`, 3000);
+      await m.js(`${fullBtn}.click()`);
+      ok(await m.waitFor(`!document.querySelector('.pl').classList.contains('fill')`, 5000), '再点一下收回去');
+      await m.js(`(() => { Element.prototype.requestFullscreen = window.__rf; })()`);
     }
     await m.js(`document.querySelector('.pl').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }))`);
     await sleep(400);

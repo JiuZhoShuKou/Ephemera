@@ -57,8 +57,10 @@ macOS 首次打开被拦截时，在「系统设置 → 隐私与安全性」中
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
 | `ci.yml` | 推送到 `main`、Pull Request | 单元、接口、界面测试 |
-| `release.yml` | 推送 `v*` 标签 | 构建全部系统的安装包，安装并启动检查，通过后发布到 Releases |
-| `release.yml` | 手动运行 | 构建与检查，不发布 |
+| `release.yml` | 手动运行，填写版本号 | 构建全部系统的安装包，安装并启动检查，通过后生成草稿发布；在 Releases 页面确认后公开 |
+| `release.yml` | 手动运行，不填版本号 | 构建与检查，不发布 |
+
+Android 安装包的签名取仓库密钥 `EPHEMERA_KEYSTORE_BASE64`、`EPHEMERA_KEYSTORE_PASSWORD`；未配置时不生成 Android 安装包。
 
 ## 测试
 

@@ -209,6 +209,7 @@ async function rawRequest(urlStr, opts, again = 0) {
     let body = opts.body;
     if (body !== undefined && body !== null && !Buffer.isBuffer(body)) body = Buffer.from(String(body));
     if (body) headers['Content-Length'] = body.length;
+    let got = false; // 已经开始收到回应
     const req = (isHttps ? https : http).request({
       protocol: u.protocol,
       hostname: u.hostname.replace(/^\[|\]$/g, ''),
@@ -219,12 +220,12 @@ async function rawRequest(urlStr, opts, again = 0) {
       agent,
       rejectUnauthorized: false,
       servername: u.hostname,
-    }, (res) => resolve({ res, url: u.href }));
+    }, (res) => { got = true; resolve({ res, url: u.href }); });
     const timeout = opts.timeout || 15000;
     req.setTimeout(timeout, () => req.destroy(new Error('请求超时')));
     req.on('error', (e) => {
-      // 沿用的旧连接恰好被服务器关掉了：换一条连接再发，不算失败
-      if (req.reusedSocket && /^(ECONNRESET|EPIPE)$/.test(e.code) && again < 5 && !(opts.signal && opts.signal.aborted)) resolve(rawRequest(urlStr, opts, again + 1));
+      // 沿用的旧连接恰好被服务器关掉了：换一条连接再发，不算失败。已经开始收回应的不重发
+      if (!got && req.reusedSocket && /^(ECONNRESET|EPIPE)$/.test(e.code) && again < 5 && !(opts.signal && opts.signal.aborted)) resolve(rawRequest(urlStr, opts, again + 1));
       else reject(e);
     });
     if (opts.signal) {
