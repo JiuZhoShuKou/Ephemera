@@ -108,6 +108,13 @@
       return box.requestFullscreen().then(function () { setTimeout(go, 250); });
     };
   }
-  // 切到后台：正在放的先停住（画中画时照常放）
-  window.__background = function () { if (document.pictureInPictureElement) return; document.querySelectorAll('video').forEach(function (v) { if (!v.paused && v.webkitPresentationMode !== 'picture-in-picture') v.pause(); }); };
+  // 切到后台：正在放的先停住（画中画时照常放）。正好在换集时切走的，回来之前新的一集也不会自己放起来
+  var away = false;
+  function hush(v) { if (!v.paused && !document.pictureInPictureElement && v.webkitPresentationMode !== 'picture-in-picture') v.pause(); }
+  window.__background = function () { away = true; document.querySelectorAll('video').forEach(hush); };
+  window.__foreground = function () { away = false; };
+  document.addEventListener('play', function (e) { if (away && e.target && e.target.tagName === 'VIDEO') hush(e.target); }, true);
+  // 回到前台的几种迹象，有一样就算回来了：系统告诉的、页面重新看得见、手指点了屏幕
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) away = false; });
+  document.addEventListener('pointerdown', function () { away = false; }, true);
 })();

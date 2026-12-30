@@ -36,6 +36,7 @@
 - (void)sceneWillEnterForeground:(UIScene *)s {
     [self over];
     [Core notify:@"resume" with:nil];
+    [Core.view run:@"window.__foreground&&window.__foreground()"];
 }
 @end
 

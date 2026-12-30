@@ -360,6 +360,7 @@ public class MainActivity extends Activity {
         super.onStart();
         KeepService.set("player", false, "");
         Core.notify("resume", new org.json.JSONObject()); // 在后台停久了连接可能被系统收走：让主程序检查一遍
+        if (loaded) web.evaluateJavascript("window.__foreground&&window.__foreground()", null);
     }
 
     @Override

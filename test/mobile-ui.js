@@ -113,7 +113,15 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   ok(await js(`document.querySelector('.popover').parentElement === document.body`) && await seen('.popover'), '退出全屏以后菜单照旧');
   await back();
   await js('window.__background()');
-  ok(await js(`document.querySelector('.overlay video').paused`), '切到后台：视频停下来');
+  ok(await until(() => js(`document.querySelector('.overlay video').paused`), 5000), '切到后台：视频停下来');
+  // 正好在换集的时候切走：新的一集载入完会去放，这时也得停着
+  await js(`document.querySelector('.overlay video').play().catch(() => {}), 1`);
+  await sleep(1200);
+  ok(await js(`document.querySelector('.overlay video').paused`), '人不在的时候不会自己放起来');
+  await js('window.__foreground()');
+  await js(`document.querySelector('.overlay video').play().catch(() => {}), 1`);
+  ok(await until(() => js(`!document.querySelector('.overlay video').paused`), 5000), '回来以后照常能放');
+  await js(`document.querySelector('.overlay video').pause()`);
   if (host) await click('.actions .btn', '外部');
   if (host) ok(await until(() => sent('open.video').length > 0), '外部播放器：交给系统选应用打开 ' + JSON.stringify((sent('open.video')[0] || {}).p || {}).slice(0, 90));
   await click('.actions .btn', '下载');
